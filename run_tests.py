@@ -13,7 +13,7 @@ import importlib.util, json, os, socket, sys, tempfile, threading, traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 SPEC = importlib.util.spec_from_file_location(
-    "pipeline", os.path.join(os.path.dirname(__file__), "..", "pipeline.py"))
+    "pipeline", os.path.join(os.path.dirname(__file__), "pipeline.py"))
 P = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(P)
 
