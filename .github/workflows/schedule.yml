@@ -1,0 +1,67 @@
+name: shum-v-seti-conveyor
+
+on:
+  schedule:
+    - cron: "25 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Режим: run / discover / test"
+        default: "test"
+        type: choice
+        options: [run, discover, test]
+      publish_test:
+        description: "Отправить тестовый пост в канал"
+        default: "false"
+        type: choice
+        options: ["false", "true"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shum-v-seti-conveyor
+  cancel-in-progress: false
+
+jobs:
+  conveyor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Автотесты (28 тестов)
+        run: python3 run_tests.py
+
+      - name: Конвейер
+        env:
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
+          OWNER_USER_ID: ${{ vars.OWNER_USER_ID }}
+          MAX_CHANNEL_ID: ${{ vars.MAX_CHANNEL_ID }}
+          FEEDS: ${{ vars.FEEDS }}
+          KEYWORDS: ${{ vars.KEYWORDS }}
+          MAX_ITEMS_PER_RUN: ${{ vars.MAX_ITEMS_PER_RUN }}
+          MODE: ${{ github.event.inputs.mode || 'run' }}
+          EVENT: ${{ github.event_name }}
+          PUBLISH_TEST: ${{ github.event.inputs.publish_test || 'false' }}
+          LLM_API_URL: ${{ vars.LLM_API_URL }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          IMAGES: ${{ vars.IMAGES || 'off' }}
+        run: python3 pipeline.py
+
+      - name: Сохранить состояние
+        if: always()
+        run: |
+          if [ -f state.json ]; then
+            git config user.name "shum-bot"
+            git config user.email "shum-bot@users.noreply.github.com"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git add state.json
+            if git diff --cached --quiet; then
+              echo "state.json без изменений"
+            else
+              git commit -m "state update [skip ci]"
+              git push
+            fi
+          fi
