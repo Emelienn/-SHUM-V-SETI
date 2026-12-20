@@ -7,7 +7,7 @@ name: MAX sports access check (read only)
         default: MAX_BOT_TOKEN
         required: true
       channel_id:
-        description: MAX channel chat_id (leave blank for bot-only check)
+        description: MAX channel chat_id (leave blank for the latest membership event)
         required: false
 permissions: {}
 jobs:
@@ -64,15 +64,23 @@ jobs:
 
           def matches(chat):
               link = chat.get("link")
-              if link:
-                  url = urllib.parse.urlparse(link)
-                  return url.hostname == "max.ru" and url.path.rstrip("/") == SLUG
               title = " ".join((chat.get("title") or "").upper().split())
-              return chat.get("type") == "channel" and title == TITLE
+              if chat.get("type") != "channel" or title != TITLE:
+                  return False
+              if not link:
+                  return True
+              url = urllib.parse.urlparse(link)
+              path = url.path.rstrip("/")
+              return url.hostname in ("max.ru", "www.max.ru") and (path == SLUG or path.startswith(("/join/", "/channel/")))
 
           if not chat_id:
-              print("Bot check only. Add target channel_id to verify channel access.")
-              sys.exit(0)
+              # No marker: MAX returns only the latest update without acknowledging earlier ones.
+              page = get("/updates", limit=1, timeout=0, types="bot_added,bot_admin_permissions_changed")
+              events = page.get("updates") or []
+              chat_id = str(events[0].get("chat_id") or "") if events else ""
+              if not chat_id:
+                  stop("Bot verified, but no recent channel membership event is available.")
+
           if not re.fullmatch(r"-?\d+", chat_id):
               stop("channel_id must be numeric, not the public @name.")
           if not matches(get("/chats/" + chat_id)):
