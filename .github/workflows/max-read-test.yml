@@ -1,0 +1,83 @@
+name: MAX sports access check (read only)
+'on':
+  workflow_dispatch:
+    inputs:
+      token_secret:
+        description: Existing GitHub Actions secret NAME, not the token
+        default: MAX_BOT_TOKEN
+        required: true
+      channel_id:
+        description: MAX channel chat_id (leave blank for bot-only check)
+        required: false
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      MAX_TOKEN: ${{ secrets[inputs.token_secret] }}
+      CHANNEL_ID: ${{ inputs.channel_id }}
+    steps:
+      - name: Verify bot and read one post without publishing
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, json, os, re, ssl, sys, urllib.error, urllib.parse, urllib.request
+
+          BASE = "https://platform-api2.max.ru"
+          BOT = "se14182721_bot"
+          TITLE = "БЕСПЛАТНЫЕ ПРОГНОЗЫ | СТАВКИ"
+          SLUG = "/channel_stavkinasport1"
+          ca = base64.b64decode("MIIFwjCCA6qgAwIBAgICEAAwDQYJKoZIhvcNAQELBQAwcDELMAkGA1UEBhMCUlUxPzA9BgNVBAoMNlRoZSBNaW5pc3RyeSBvZiBEaWdpdGFsIERldmVsb3BtZW50IGFuZCBDb21tdW5pY2F0aW9uczEgMB4GA1UEAwwXUnVzc2lhbiBUcnVzdGVkIFJvb3QgQ0EwHhcNMjIwMzAxMjEwNDE1WhcNMzIwMjI3MjEwNDE1WjBwMQswCQYDVQQGEwJSVTE/MD0GA1UECgw2VGhlIE1pbmlzdHJ5IG9mIERpZ2l0YWwgRGV2ZWxvcG1lbnQgYW5kIENvbW11bmljYXRpb25zMSAwHgYDVQQDDBdSdXNzaWFuIFRydXN0ZWQgUm9vdCBDQTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBAMfFOZ8pUAL3+r2nqqE0Zp52selXsKGFYoG0GM5bwz1bSFtCt+AZQMhkWQheI3poZAToYJu69pHLKS6QXBiwBC1cvzYmUYKMYZC7jE5YhEU2bSL0mX7NaMxMDmH2/NwuOVRj8OImVa5s1F4Uzn4Kv3PFlDBjjSjXKVY9kmjUBsXQrIHeaqmUIsPIlNWUnimXS0I0abExqkbdrXbXYwCOXhOO2pDUx3ckmJlCMUGacUTnylyQW2VsJIyIGA8V0xzdaeUXg0VZ6ZmNUr5YBer/EAOLPb8NYpsAhJe2mXjMB/J9HNsoFMBFJ0lLOT/+dQvjbdRZoOT8eqJpWnVDU+QL/qEZnz57N88OWM3rabJkRNdU/Z7x5SFIM9FrqtN8xewsiBWBI0K6XFuOBOTD4V08o4TzJ8+Ccq5XlCUW2L48pZNCYuBDfBh7FxkB7qDgGDiaftEkZZfApRg2E+M9G8wkNKTPLDc4wH0FDTijhgxR3Y4PiS1HL2Zhw7bD3CbslmEGgfnnZojNkJtcLeBHBLa52/dSwNU4WWLubaYSiAmA9IUMX1/RpfpxOxd4Ykmhz97oFbUaDJFipIggx5sXePAlkTdWnv+RWBxlJwMQ25oEHmRguNYf4Zr/Rxr9cS93Y+mdXIZaBEE0KS2iLRqaOiWBki9IMQU4phqPOBAaG7A+eP8PAgMBAAGjZjBkMB0GA1UdDgQWBBTh0YHlzlpfBKrS6badZrHF+qwshzAfBgNVHSMEGDAWgBTh0YHlzlpfBKrS6badZrHF+qwshzASBgNVHRMBAf8ECDAGAQH/AgEEMA4GA1UdDwEB/wQEAwIBhjANBgkqhkiG9w0BAQsFAAOCAgEAALIY1wkilt/urfEVM5vKzr6utOeDWCUczmWX/RX4ljpRdgF+5fAIS4vHtmXkqpSCOVeWUrJV9QvZn6L227ZwuE15cWi8DCDal3Ue90WgAJJZMfTshN4OI8cqW9E4EG9wglbEtMnObHlms8F3CHmrw3k6KmUkWGoa+/ENmcVl68u/cMRl1JbW2bM+/3A+SAg2c6iPDlehczKx2oa95QW0SkPPWGuNA/CE8CpyANIhu9XFrj3RQ3EqeRcSAQQod1RNuHpfETLU/A2gMmvn/w/sx7TB3W5BPs6rprOA37tutPq9u6FTZOcG1OqjC/B7yTqgI7rbyvox7DEXoX7rIiEqyNNUguTk/u3SZ4VXE2kmxdmSh3TQvybfbnXV4JbCZVaqiZraqc7oZMnRoWrXRG3ztbnbes/9qhRGI7PqXqeKJBztxRTEVj8ONs1dWN5szTwaPIvhkhO3CO5ErU2rVdUr89wKpNXbBODFKRtgxUT70YpmJ46VVaqdAhOZD9EUUn4YaeLaS8AjSF/h7UkjOibNc4qVDiPP+rkehFWM66PVnP1Msh93tc+taIfCEYVMxjh8zNbFuoc7fzvvrFILLe7ifvEIUqSVIC/AzplM/Jxw7buXFeGP1qVCBEHq391d/9RAfaZ12zkwFsl+IKwE/OZxW8AHa9i1p4GO0YSNuczzEm4=", validate=True)
+          if hashlib.sha256(ca).hexdigest() != "d26d2d0231b7c39f92cc738512ba54103519e4405d68b5bd703e9788ca8ecf31":
+              sys.exit("MAX root certificate fingerprint mismatch.")
+          tls = ssl.create_default_context(cadata=ssl.DER_cert_to_PEM_cert(ca))
+
+          def stop(message):
+              sys.exit(message)
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+
+          def get(path, **params):
+              url = BASE + path
+              if params:
+                  url += "?" + urllib.parse.urlencode(params)
+              request = urllib.request.Request(url, headers={"Authorization": token})
+              try:
+                  with urllib.request.build_opener(NoRedirect(), urllib.request.HTTPSHandler(context=tls)).open(request, timeout=15) as result:
+                      return json.load(result)
+              except urllib.error.HTTPError as error:
+                  stop(f"MAX GET {path.split('/')[1]}: HTTP {error.code}")
+              except (OSError, ValueError):
+                  stop("Could not read the MAX API. Check runner access and trusted TLS certificates.")
+
+          token = os.environ.get("MAX_TOKEN", "").strip()
+          if not token:
+              stop("GitHub Actions secret not found. Enter the secret name, never the token.")
+          if get("/me").get("username", "").lstrip("@").lower() != BOT:
+              stop("The token belongs to a different bot. No channel data was requested.")
+          print("OK: expected bot verified")
+
+          chat_id = os.environ.get("CHANNEL_ID", "").strip()
+
+          def matches(chat):
+              link = chat.get("link")
+              if link:
+                  url = urllib.parse.urlparse(link)
+                  return url.hostname == "max.ru" and url.path.rstrip("/") == SLUG
+              title = " ".join((chat.get("title") or "").upper().split())
+              return chat.get("type") == "channel" and title == TITLE
+
+          if not chat_id:
+              print("Bot check only. Add target channel_id to verify channel access.")
+              sys.exit(0)
+          if not re.fullmatch(r"-?\d+", chat_id):
+              stop("channel_id must be numeric, not the public @name.")
+          if not matches(get("/chats/" + chat_id)):
+              stop("This ID did not resolve to the sports channel. No posts were requested.")
+          if not get("/messages", chat_id=chat_id, count=1).get("messages"):
+              stop("The channel was identified but no post was returned.")
+          print("OK: sports channel verified, one post read, nothing published.")
+          PY
